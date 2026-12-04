@@ -26,7 +26,7 @@ Schema (see ``networks.example.toml`` for a commented copy)::
     # `wpa-nudge --recheck-portal` finds the phone connected to one
     # of these but the network unvalidated (CAPTIVE_PORTAL), it
     # re-runs the portal handler instead of exiting already_connected.
-    portal_ssids = ["cmvwifi", "MVwifi"]
+    portal_ssids = ["cmvwifi", "MVwifi", "SHGuestNet"]
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ DEFAULT_CONFIG = NetworkConfig(
         "SHGuestNet",
     ),
     fallback="xfinitywifi",
-    portal_ssids=("cmvwifi", "MVwifi"),
+    portal_ssids=("cmvwifi", "MVwifi", "SHGuestNet"),
 )
 
 

@@ -225,7 +225,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
             )
         assert calls == [1]
         assert report.action == "portal_rehandled"
@@ -243,7 +243,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: False,
+                on_unvalidated=lambda ssid: False,
             )
         assert report.action == "portal_recheck_failed"
         assert report.ok is False
@@ -261,7 +261,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
             )
         assert calls == []
         assert report.action == "already_connected"
@@ -276,7 +276,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("MVwifi",),  # connected SSID not in list
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
             )
         assert calls == []
         assert report.action == "already_connected"
@@ -294,7 +294,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
             )
         assert calls == []
         assert report.action == "already_connected"
@@ -325,7 +325,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: True,
+                on_unvalidated=lambda ssid: True,
                 portal_state_file=stamp,
             )
         assert report.action == "portal_rehandled"
@@ -345,7 +345,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
                 portal_state_file=stamp,
             )
         assert calls == []
@@ -364,7 +364,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: calls.append(1) or True,
+                on_unvalidated=lambda ssid: calls.append(1) or True,
                 portal_state_file=stamp,
                 portal_cooldown=600.0,
             )
@@ -381,7 +381,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: True,
+                on_unvalidated=lambda ssid: True,
                 bounce=False,
                 portal_state_file=tmp_path / "last_portal",
             )
@@ -399,7 +399,7 @@ class TestRunNudge:
             report = run_nudge(
                 "su", ["cmvwifi"], settle=0,
                 portal_ssids=("cmvwifi",),
-                on_unvalidated=lambda: False,
+                on_unvalidated=lambda ssid: False,
                 portal_state_file=stamp,
             )
         assert report.action == "portal_recheck_failed"

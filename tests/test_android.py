@@ -33,13 +33,77 @@ class TestRunOnce:
         """Test that interface binding failure returns False."""
         from wifi_portal_automation.wifi_binding import InterfaceBindingError
 
-        with patch(
-            "wifi_portal_automation.android.create_wifi_session",
-            side_effect=InterfaceBindingError("no wlan0"),
+        with (
+            patch(
+                "wifi_portal_automation.android.create_wifi_session",
+                side_effect=InterfaceBindingError("no wlan0"),
+            ),
+            patch("wifi_portal_automation.android.time.sleep"),
         ):
             result = run_once(interface="wlan0")
 
         assert result is False
+
+    def test_binding_retries_then_succeeds(self):
+        """A transient bind failure (mid-handoff, no IPv4 yet) is
+        retried before giving up."""
+        from wifi_portal_automation.wifi_binding import InterfaceBindingError
+
+        mock_session = MagicMock()
+        with (
+            patch(
+                "wifi_portal_automation.android.create_wifi_session",
+                side_effect=[
+                    InterfaceBindingError("no ip yet"),
+                    mock_session,
+                ],
+            ) as mock_create,
+            patch("wifi_portal_automation.android.time.sleep"),
+            patch(
+                "wifi_portal_automation.android.handle_cmvwifi_connection",
+                return_value=True,
+            ),
+        ):
+            assert run_once() is True
+            assert mock_create.call_count == 2
+
+    def test_shguest_ssid_dispatches_to_aruba_handler(self):
+        """ssid='SHGuestNet' routes to the Aruba acceptor, not the
+        municipal handler."""
+        mock_session = MagicMock()
+        mock_shg = MagicMock(return_value=True)
+        with (
+            patch(
+                "wifi_portal_automation.android.create_wifi_session",
+                return_value=mock_session,
+            ),
+            patch.dict(
+                "wifi_portal_automation.android.PORTAL_HANDLERS",
+                {"SHGuestNet": mock_shg},
+            ),
+            patch(
+                "wifi_portal_automation.android.handle_cmvwifi_connection",
+            ) as mock_cmv,
+        ):
+            assert run_once(ssid="SHGuestNet") is True
+        mock_shg.assert_called_once()
+        assert mock_shg.call_args.kwargs["session"] is mock_session
+        mock_cmv.assert_not_called()
+
+    def test_other_ssid_uses_municipal_handler(self):
+        mock_session = MagicMock()
+        with (
+            patch(
+                "wifi_portal_automation.android.create_wifi_session",
+                return_value=mock_session,
+            ),
+            patch(
+                "wifi_portal_automation.android.handle_cmvwifi_connection",
+                return_value=True,
+            ) as mock_cmv,
+        ):
+            assert run_once(ssid="MVwifi") is True
+        mock_cmv.assert_called_once()
 
     def test_portal_handling_failure_returns_false(self):
         """Test that portal handling failure returns False."""

@@ -340,7 +340,7 @@ def run_nudge(
     min_interval: float = 0.0,
     state_file: Path | None = None,
     portal_ssids: tuple[str, ...] = (),
-    on_unvalidated: Callable[[], bool] | None = None,
+    on_unvalidated: Callable[[str | None], bool] | None = None,
     confirm_delay: float = 5.0,
     bounce: bool = True,
     portal_cooldown: float = 600.0,
@@ -379,8 +379,9 @@ def run_nudge(
         portal_ssids: Target SSIDs with a captive portal.  When
             connected to one, validation is checked before reporting
             ``already_connected``.
-        on_unvalidated: Callable invoked when connected to a
-            *portal_ssids* entry whose network is not validated —
+        on_unvalidated: Callable invoked with the connected SSID when
+            connected to a *portal_ssids* entry whose network is not
+            validated —
             should run the portal handler and return its success.
             ``None`` disables the recheck entirely (no dumpsys call).
         confirm_delay: Seconds to wait after ``connect-network``
@@ -440,7 +441,7 @@ def run_nudge(
                     "re-running portal handler",
                     status.connected_ssid,
                 )
-                ok = on_unvalidated()
+                ok = on_unvalidated(status.connected_ssid)
                 if ok and portal_state_file is not None:
                     write_timestamp(portal_state_file)
                 if ok and bounce:
@@ -706,9 +707,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.recheck_portal:
         from wifi_portal_automation.android import run_once
 
-        def on_unvalidated() -> bool:  # noqa: F811
+        def on_unvalidated(ssid: str | None) -> bool:  # noqa: F811
             logger.info("running portal handler for captive network")
-            return run_once(verbose=args.verbose)
+            return run_once(ssid=ssid, verbose=args.verbose)
 
     su = find_su()
     if su is None:

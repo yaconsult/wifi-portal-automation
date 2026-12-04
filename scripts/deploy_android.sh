@@ -78,7 +78,7 @@ echo ""
 # --- Step 2: Create wrapper scripts ---
 echo "[2/6] Creating Termux wrapper scripts..."
 adb shell "su -c 'mkdir -p $TASKER_DIR'"
-for name in mvwifi_portal costco_portal costco_probe wifi_nudge cmvwifi_nudge shguest_probe; do
+for name in mvwifi_portal costco_portal costco_probe wifi_nudge cmvwifi_nudge shguest_probe shguest_portal; do
     # Stage in /data/local/tmp (shell-writable, root-readable) rather
     # than /sdcard — shared storage lets any app swap the file between
     # the push and the root copy.
@@ -146,7 +146,7 @@ echo ""
 # --- Step 6: Verify ---
 echo "[6/6] Verifying deployment..."
 echo "  Wrapper scripts:"
-adb shell "su -c 'ls -la $TASKER_DIR/mvwifi_portal $TASKER_DIR/costco_portal $TASKER_DIR/costco_probe $TASKER_DIR/wifi_nudge $TASKER_DIR/cmvwifi_nudge $TASKER_DIR/shguest_probe'" 2>&1 | sed 's/^/    /'
+adb shell "su -c 'ls -la $TASKER_DIR/mvwifi_portal $TASKER_DIR/costco_portal $TASKER_DIR/costco_probe $TASKER_DIR/wifi_nudge $TASKER_DIR/cmvwifi_nudge $TASKER_DIR/shguest_probe $TASKER_DIR/shguest_portal'" 2>&1 | sed 's/^/    /'
 echo "  wpa-android:"
 adb shell "su -c 'ls -la /data/data/com.termux/files/usr/bin/wpa-android'" 2>&1 | sed 's/^/    /'
 echo "  Tasker XML on phone:"

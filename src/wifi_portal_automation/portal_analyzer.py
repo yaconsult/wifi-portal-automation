@@ -24,6 +24,7 @@ and reports the portal structure so you can implement a handler.
 from __future__ import annotations
 
 import argparse
+import html
 import logging
 import re
 import sys
@@ -218,6 +219,33 @@ def parse_forms(html: str) -> list[PortalForm]:
         forms.append(form)
 
     return forms
+
+
+def form_post_data(form: PortalForm) -> dict[str, str]:
+    """Build a replayable POST body from a parsed portal form.
+
+    Includes every hidden field (HTML entities unescaped — portal
+    pages encode ``&`` in fields like ``url`` as ``&amp;``), every
+    checkbox (checked), and the submit button name/value — the same
+    body a browser sends when the user accepts the form.
+
+    Args:
+        form: A :class:`PortalForm` from :func:`parse_forms`.
+
+    Returns:
+        POST data dict ready for ``requests``.
+    """
+    data: dict[str, str] = {}
+    for hf in form.hiddens:
+        if hf.name:
+            data[hf.name] = html.unescape(hf.value)
+    for cb in form.checkboxes:
+        if cb.name:
+            data[cb.name] = cb.value or "true"
+    for sb in form.submits:
+        if sb.name:
+            data[sb.name] = sb.value
+    return data
 
 
 def extract_host_from_url(url: str) -> str:

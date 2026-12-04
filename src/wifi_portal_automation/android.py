@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from pathlib import Path
 
 from wifi_portal_automation.captive_portal import (
@@ -29,6 +30,7 @@ from wifi_portal_automation.captive_portal import (
     handle_cmvwifi_connection,
 )
 from wifi_portal_automation.root_shell import find_su
+from wifi_portal_automation.shguest_portal import handle_shguest_connection
 from wifi_portal_automation.wifi_binding import (
     InterfaceBindingError,
     InterfaceBoundAdapter,
@@ -42,39 +44,77 @@ from wifi_portal_automation.wifi_nudge import (
 
 logger = logging.getLogger("wifi_portal_automation.android")
 
+# Per-SSID portal acceptor dispatch — every portal network the
+# system can auto-accept maps to its handler here; unlisted SSIDs
+# fall back to the municipal handler (cmvwifi/MVwifi share it).
+PORTAL_HANDLERS = {
+    "SHGuestNet": handle_shguest_connection,
+}
+
 
 def run_once(
     interface: str | None = None,
     verbose: bool = False,
     max_portal_attempts: int = 3,
+    ssid: str | None = None,
+    bind_retries: int = 5,
+    bind_delay: float = 2.0,
 ) -> bool:
     """Run a single portal-handling cycle on Android.
 
-    Assumes the phone is already associated with ``cmvwifi`` (handled
-    by Tasker's WiFi Near profile + Connect to WiFi action).  This
-    function creates a WiFi-bound HTTP session, detects the captive
-    portal, accepts the terms, and verifies internet connectivity.
+    Assumes the phone is already associated with a portal SSID
+    (handled by Tasker's WiFi Connected profiles).  This function
+    creates a WiFi-bound HTTP session, dispatches to the per-SSID
+    portal acceptor, and verifies internet connectivity.
 
     Args:
         interface: WiFi interface name. If None, auto-detects (tries
             wlan0, wlan1, etc.). Default: None.
         verbose: Enable debug logging.
         max_portal_attempts: Maximum captive portal retry attempts.
+        ssid: Connected SSID — selects the acceptor in
+            :data:`PORTAL_HANDLERS` (default: municipal handler).
+        bind_retries: Bind attempts before giving up.  Right after a
+            network switch the interface can briefly have no IPv4
+            (observed: 12-02 15:37 recheck during the
+            SHGuestNet→MVwifi handoff failed auto-detect) — a short
+            retry window covers it.
+        bind_delay: Seconds between bind attempts.
 
     Returns:
         True if internet access was established.
     """
-    try:
-        session = create_wifi_session(interface)
-    except InterfaceBindingError as e:
-        logger.error("Cannot bind to WiFi interface: %s", e)
-        return False
+    session = None
+    for attempt in range(1, bind_retries + 1):
+        try:
+            session = create_wifi_session(interface)
+            break
+        except InterfaceBindingError as e:
+            if attempt >= bind_retries:
+                logger.error("Cannot bind to WiFi interface: %s", e)
+                return False
+            logger.info(
+                "WiFi bind attempt %d/%d failed (%s) — retrying in %.0fs",
+                attempt,
+                bind_retries,
+                e,
+                bind_delay,
+            )
+            time.sleep(bind_delay)
+    assert session is not None  # loop either breaks or returns
 
     adapter = session.get_adapter("http://")
     interface_name = (
         adapter.interface if isinstance(adapter, InterfaceBoundAdapter) else "?"
     )
-    logger.info("Handling cmvwifi captive portal via %s", interface_name)
+    handler = PORTAL_HANDLERS.get(ssid) if ssid else None
+    logger.info(
+        "Handling %s captive portal via %s",
+        ssid or "cmvwifi",
+        interface_name,
+    )
+    if handler is not None:
+        return handler(max_attempts=max_portal_attempts, session=session)
     return handle_cmvwifi_connection(
         max_attempts=max_portal_attempts,
         session=session,

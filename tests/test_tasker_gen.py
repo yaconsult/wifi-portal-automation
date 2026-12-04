@@ -438,7 +438,7 @@ class TestTermuxProject:
             "MVW_NudgeWifi",
             "MVW_NudgeXfinity",
             "MVW_ShowVersion",
-            "MVW_SHGuestCapture",
+            "MVW_SHGuestAccept",
             "MVW_UnlockNudge",
         }
 
@@ -672,8 +672,8 @@ class TestTermuxProject:
         assert state.find("Str").text == "Costco Member Wifi"
 
     def test_shguest_profile_and_task(self):
-        """MVW SHGuestNet WiFi Connected → MVW_SHGuestCapture (id=130) runs the
-        shguest_probe wrapper — capture only, never accepts."""
+        """MVW SHGuestNet WiFi Connected → MVW_SHGuestAccept (id=130) runs the
+        shguest_portal wrapper — Aruba auto-acceptor."""
         project = build_termux_project()
         xml_text = generate_project_xml(project)
         root = fromstring(xml_text)
@@ -683,19 +683,19 @@ class TestTermuxProject:
             for p in profiles
             if p.find("nme").text == "MVW SHGuestNet WiFi Connected"
         )
-        assert shg.find("mid0").text == "130"  # MVW_SHGuestCapture
+        assert shg.find("mid0").text == "130"  # MVW_SHGuestAccept
         state = shg.find("State")
         assert state.find("code").text == "160"  # WiFi Connected
         assert state.find("Str").text == "SHGuestNet"
-        # Task runs the shguest_probe wrapper
+        # Task runs the shguest_portal wrapper
         task = next(
             t
             for t in root.findall("Task")
-            if t.find("nme").text == "MVW_SHGuestCapture"
+            if t.find("nme").text == "MVW_SHGuestAccept"
         )
         from xml.etree.ElementTree import tostring
 
-        assert "shguest_probe" in tostring(task, encoding="unicode")
+        assert "shguest_portal" in tostring(task, encoding="unicode")
 
     def test_unlock_profile_and_task(self):
         """MVW Display Unlocked Nudge → MVW_UnlockNudge (id=140) runs the

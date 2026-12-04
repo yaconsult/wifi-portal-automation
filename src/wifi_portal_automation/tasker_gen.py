@@ -1252,26 +1252,25 @@ def _build_show_version_task() -> TaskerTask:
     )
 
 
-def _build_shguest_capture_task() -> TaskerTask:
-    """Build the MVW_SHGuestCapture task (id=130) — portal recon, not login.
+def _build_shguest_accept_task() -> TaskerTask:
+    """Build the MVW_SHGuestAccept task (id=130) — Aruba auto-accept.
 
-    Runs the shguest_probe wrapper via the Termux:Tasker plugin when
+    Runs the shguest_portal wrapper via the Termux:Tasker plugin when
     the phone associates to SHGuestNet (healthcare guest
-    WiFi).  The probe captures the portal's redirect chain, HTML,
-    form fields (incl. checkboxes), JS assets and any deep-link
-    intents to ~/storage/shared/shguestnet_capture/ — everything
-    needed to write an auto-accept handler later.  It does NOT accept
-    the portal; the user still taps through it this visit.
+    WiFi).  The handler follows the Aruba meta-refresh hijack to the
+    login page and replays the accept form — auto-accept since the
+    2026-12-04 build; shguest_probe stays deployed for manual recon
+    if a facility's variant refuses automation.
     """
     return TaskerTask(
         id=130,
-        name="MVW_SHGuestCapture",
+        name="MVW_SHGuestAccept",
         actions=[
             # A1: History marker.
             _lbl(
                 write_file(
                     "Tasker/mvwifi_history.log",
-                    "%TIMES | tasker | MVW_SHGuestCapture fired [gen @MWGEN@]",
+                    "%TIMES | tasker | MVW_SHGuestAccept fired [gen @MWGEN@]",
                 ),
                 "History marker — proves Tasker fired even if Termux fails",
             ),
@@ -1280,15 +1279,15 @@ def _build_shguest_capture_task() -> TaskerTask:
                 termux_self_heal(),
                 "Re-apply Termux protections (root; no-op unrooted)",
             ),
-            # A3: Run the capture probe. 90s covers the 25s post-launch
-            # wait plus asset fetches; background mode keeps running
-            # regardless.
+            # A3: Run the portal acceptor. 90s covers the retry loop
+            # over the garden's transient DNS block; background mode
+            # keeps running regardless.
             _lbl(
-                termux_task("shguest_probe", background=True, timeout=90),
-                "Portal capture probe — runs ~/.termux/tasker/shguest_probe",
+                termux_task("shguest_portal", background=True, timeout=90),
+                "Aruba portal accept — runs ~/.termux/tasker/shguest_portal",
             ),
-            # A4: Flash so the user knows a capture just happened.
-            flash("SHGuestNet portal captured"),
+            # A4: Flash so the user knows the portal was handled.
+            flash("SHGuestNet portal accepted"),
         ],
     )
 
@@ -1297,8 +1296,7 @@ def _build_shguest_profile() -> TaskerProfile:
     """Build the SHGuestNet WiFi Connected profile (id=7).
 
     Fires on association with the clinic guest SSID and runs
-    MVW_SHGuestCapture — the automated portal recon for a future
-    auto-accept handler.
+    MVW_SHGuestAccept — the Aruba captive-portal auto-acceptor.
     """
     return TaskerProfile(
         id=7,
@@ -1312,7 +1310,7 @@ def _build_shguest_profile() -> TaskerProfile:
                 TaskerArg.int_arg(3, 2),              # Active
             ],
         ),
-        task_id=130,  # MVW_SHGuestCapture
+        task_id=130,  # MVW_SHGuestAccept
     )
 
 
@@ -1512,7 +1510,8 @@ def build_termux_project() -> TaskerProject:
           joined with autojoin disabled (-d)
         - MVW_ShowVersion: flashes the generation stamp — run manually to
           verify which project generation is actually imported
-        - MVW_SHGuestCapture: portal capture probe for SHGuestNet (healthcare guest WiFi) — recon only, does not accept the portal
+        - MVW_SHGuestAccept: Aruba captive-portal auto-acceptor for
+          SHGuestNet (healthcare guest WiFi)
         - MVW_UnlockNudge: same nudge as MVW_NudgeWifi plus
           --min-interval 300 — fired on Display Unlocked
 
@@ -1527,7 +1526,7 @@ def build_termux_project() -> TaskerProject:
         - MVW xfinitywifi Periodic Nudge: Time (every 15 min) →
           MVW_NudgeXfinity
         - MVW SHGuestNet WiFi Connected: WiFi Connected (SHGuestNet) →
-          MVW_SHGuestCapture
+          MVW_SHGuestAccept
         - MVW Display Unlocked Nudge: Display Unlocked event →
           MVW_UnlockNudge (throttled to one scan per 5 min)
 
@@ -1541,7 +1540,7 @@ def build_termux_project() -> TaskerProject:
         _build_cmvwifi_nudge_task(),
         _build_xfinity_nudge_task(),
         _build_show_version_task(),
-        _build_shguest_capture_task(),
+        _build_shguest_accept_task(),
         _build_unlock_nudge_task(),
     ]
     profiles = [

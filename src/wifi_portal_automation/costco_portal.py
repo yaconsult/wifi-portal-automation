@@ -40,7 +40,11 @@ from wifi_portal_automation.captive_portal import (
     detect_captive_portal,
     verify_internet_connectivity,
 )
-from wifi_portal_automation.portal_analyzer import PortalForm, parse_forms
+from wifi_portal_automation.portal_analyzer import (
+    PortalForm,
+    form_post_data,
+    parse_forms,
+)
 
 logger = logging.getLogger("wifi_portal_automation.costco_portal")
 
@@ -115,17 +119,7 @@ def build_post_data(form: PortalForm) -> dict[str, str]:
     Returns:
         POST data dict ready for ``requests``.
     """
-    data: dict[str, str] = {}
-    for hf in form.hiddens:
-        if hf.name:
-            data[hf.name] = html.unescape(hf.value)
-    for cb in form.checkboxes:
-        if cb.name:
-            data[cb.name] = cb.value or "true"
-    for sb in form.submits:
-        if sb.name:
-            data[sb.name] = sb.value
-    return data
+    return form_post_data(form)
 
 
 def _save_debug_page(debug_dir: Path | None, name: str, content: str) -> None:
