@@ -247,6 +247,38 @@ class InterfaceBoundAdapter(HTTPAdapter):
         return self._interface
 
 
+def bound_udp_socket(
+    interface: str,
+    source_ip: str | None = None,
+) -> socket.socket:
+    """Create a UDP socket bound to *interface* via ``SO_BINDTODEVICE``.
+
+    Used by :mod:`wifi_portal_automation.wifi_dns` to send DNS queries through the
+    WiFi network even while Android's default route is cellular — the
+    same reason ``SO_BINDTODEVICE`` is needed for HTTP.
+
+    Args:
+        interface: Network interface name (e.g. ``wlan1``).
+        source_ip: Optional local IPv4 to bind as the source address.
+
+    Returns:
+        An unconnected UDP socket.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(
+            socket.SOL_SOCKET,
+            _SO_BINDTODEVICE,
+            interface.encode("utf-8") + b"\0",
+        )
+        if source_ip is not None:
+            sock.bind((source_ip, 0))
+        return sock
+    except OSError:
+        sock.close()
+        raise
+
+
 def create_wifi_session(
     interface: str | None = None,
     max_retries: int = 0,

@@ -47,6 +47,8 @@ from wifi_portal_automation.portal_analyzer import (
     form_post_data,
     parse_forms,
 )
+from wifi_portal_automation.wifi_binding import InterfaceBoundAdapter
+from wifi_portal_automation.wifi_dns import patched_getaddrinfo
 
 logger = logging.getLogger("wifi_portal_automation.shguest_portal")
 
@@ -266,6 +268,16 @@ def accept_shguest_portal(
     return ok
 
 
+def _bound_interface(session: requests.Session | None) -> str | None:
+    """Interface name when *session* is WiFi-bound, else None."""
+    if session is None:
+        return None
+    adapter = session.get_adapter("http://")
+    if isinstance(adapter, InterfaceBoundAdapter):
+        return adapter.interface
+    return None
+
+
 def handle_shguest_connection(
     max_attempts: int = 3,
     attempt_delay: float = 3.0,
@@ -278,6 +290,12 @@ def handle_shguest_connection(
     the garden's DNS gate is still up (observed on-device: a probe 7s
     after re-association hit NameResolutionError on both canaries).
 
+    The ClearPass FQDN is split-horizon — invisible to cellular/public
+    DNS, resolvable only on the guest network's own resolver — so
+    ``patched_getaddrinfo`` routes failed lookups over the bound WiFi
+    interface (observed 2026-12-17: all three attempts NXDOMAIN'd on
+    the default-network resolver).
+
     Args:
         max_attempts: Maximum portal attempts.
         attempt_delay: Delay between attempts in seconds.
@@ -289,15 +307,20 @@ def handle_shguest_connection(
     """
     time.sleep(2)
 
-    for attempt in range(1, max_attempts + 1):
-        try:
-            logger.info("Portal accept attempt %d/%d", attempt, max_attempts)
-            if accept_shguest_portal(session=session, debug_dir=debug_dir):
-                return True
-        except ShguestPortalError as e:
-            logger.warning("Attempt %d failed: %s", attempt, e)
-        if attempt < max_attempts:
-            time.sleep(attempt_delay)
+    with patched_getaddrinfo(_bound_interface(session)):
+        for attempt in range(1, max_attempts + 1):
+            try:
+                logger.info(
+                    "Portal accept attempt %d/%d", attempt, max_attempts
+                )
+                if accept_shguest_portal(
+                    session=session, debug_dir=debug_dir
+                ):
+                    return True
+            except ShguestPortalError as e:
+                logger.warning("Attempt %d failed: %s", attempt, e)
+            if attempt < max_attempts:
+                time.sleep(attempt_delay)
 
     return False
 

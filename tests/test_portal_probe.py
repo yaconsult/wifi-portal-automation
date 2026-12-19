@@ -212,7 +212,7 @@ class TestRunProbe:
         report.redirect_url = ""
         response = MagicMock()
         response.status_code = 200
-        response.text = "<html>sutter login form</html>"
+        response.text = "<html>venue login form</html>"
         session = MagicMock()
         session.get.return_value = response
         with (
@@ -234,10 +234,10 @@ class TestRunProbe:
             summary = run_probe(outdir=tmp_path, wait=0)
 
         assert (tmp_path / "canary_body.txt").read_text() == (
-            "<html>sutter login form</html>"
+            "<html>venue login form</html>"
         )
         assert (tmp_path / "gen204_body.txt").read_text() == (
-            "<html>sutter login form</html>"
+            "<html>venue login form</html>"
         )
         assert summary["canary_status"] == 200
         assert summary["gen204_status"] == 200

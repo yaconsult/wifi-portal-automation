@@ -21,6 +21,7 @@
 - [Delay between "Portal handling complete" and working internet](#delay-between-portal-handling-complete-and-working-internet)
 - [HTTP requests timing out with cellular ON](#http-requests-timing-out-with-cellular-on)
 - [WiFi connected at a captive site, then drops entirely](#wifi-connected-at-a-captive-site-then-drops-entirely)
+- [Portal handler fails to resolve the portal hostname](#portal-handler-fails-to-resolve-the-portal-hostname-split-horizon-dns)
 - ["Could not determine IPv4 address for interface 'wlan0'"](#could-not-determine-ipv4-address-for-interface-wlan0)
 - [`ip addr` returns "cannot bind netlink socket"](#ip-addr-returns-cannot-bind-netlink-socket-permission-denied)
 - [Connected to cmvwifi but cellular stays default](#connected-to-cmvwifi-but-cellular-stays-default-no-wifi-icon)
@@ -875,6 +876,42 @@ lines across different BSSIDs in minutes (steering), and
 **Fix**: Sign in to the portal — an accepted network stops being
 treated as a bad network. If the SSID has no auto-acceptor in this
 project, it's manual until one is built.
+
+### Portal handler fails to resolve the portal hostname (split-horizon DNS)
+
+**Problem**: `SHGuestNet` accepts fire (Tasker runlog OK, nudge
+recheck sees `unvalidated`), the handler follows the Aruba
+meta-refresh and finds the real ClearPass login URL — then every
+attempt logs `Failed to resolve '<host>'` or
+`No address associated with hostname`.
+
+**Cause**: The portal FQDN is *split-horizon* — it exists only on
+the venue's internal DNS view, not public resolvers (verify:
+`dig <host> @8.8.8.8` → NXDOMAIN while the venue's own resolver
+answers). While WiFi is unvalidated, Android netd routes app DNS
+queries to the *default* network (cellular), so `getaddrinfo`
+never asks the guest network's resolver. Private DNS (e.g. an
+ad-block tile) makes it worse but is not required for the failure —
+carrier DNS is NXDOMAIN too. The sign-in browser works only
+because CaptivePortalLogin is bound to the WiFi network.
+
+**Diagnose**:
+
+```bash
+su -c 'dumpsys connectivity' | grep -A2 WIFI   # find DnsAddresses on the wifi NetworkAgentInfo
+dig <portal-host> @<wifi-dns-ip>               # venue resolver answers it
+dig <portal-host> @8.8.8.8                     # public resolver: NXDOMAIN
+```
+
+**Fix**: `wifi_dns.py` handles this — the SHGuestNet handler wraps
+its attempts in `patched_getaddrinfo`, which retries `gaierror`s
+through a `SO_BINDTODEVICE` UDP query to the WiFi network's own DNS
+server (discovered from `dumpsys connectivity`, gateway fallback).
+If it still fails after that, check
+`~/storage/shared/shguest_accept_debug/` — a resolution success
+followed by a connect timeout means the garden is blocking the
+portal host's port itself (e.g. TCP 8443), which is a different
+failure.
 
 ### Frequent "granted superuser rights" toasts (every ~15 min)
 

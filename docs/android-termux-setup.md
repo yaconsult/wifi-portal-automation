@@ -380,7 +380,7 @@ android/MVwifiAuto-Termux.prj.xml
 
 This contains the `MVW_PortalOnConnect`, `MVW_RunPortalScript`,
 `MVW_CostcoConnect`, `MVW_NudgeWifi`, `MVW_NudgeXfinity`, `MVW_ShowVersion`,
-`MVW_SHGuestCapture`, and `MVW_UnlockNudge` tasks, plus the `MVW cmvwifi
+`MVW_SHGuestAccept`, and `MVW_UnlockNudge` tasks, plus the `MVW cmvwifi
 Auto Connect`, `MVwifi
 Auto Connect`, `MVW Costco WiFi Connected`, `MVW cmvwifi Periodic Nudge`,
 `MVW xfinitywifi Periodic Nudge`, `MVW SHGuestNet WiFi Connected`, and
@@ -388,13 +388,15 @@ Auto Connect`, `MVW Costco WiFi Connected`, `MVW cmvwifi Periodic Nudge`,
 profiles — all pre-configured for the Termux:Tasker plugin.
 
 The `MVW SHGuestNet WiFi Connected` profile (healthcare clinic
-guest WiFi) runs a *capture probe*, not an accept handler: on
-association it saves the portal's redirect chain, HTML, form fields,
-JS assets, and any deep-link intents to
-`~/storage/shared/shguestnet_capture/capture_<ts>/` — the evidence
-needed to build an auto-accept handler. `SHGuestNet` is in the
-preferred tier (open), so the nudge also auto-joins it. Delete the
-profile if you don't want captures.
+guest WiFi) runs the Aruba auto-accept handler
+(`android/shguest_portal`): on association it follows the garden's
+meta-refresh intercept to the ClearPass login page, replays the TOS
+form, and verifies internet. On failure it saves debug artifacts to
+`~/storage/shared/shguest_accept_debug/`. `SHGuestNet` is in the
+preferred tier (open) and `portal_ssids`, so the nudge also auto-joins
+it and the `--recheck-portal` nudge re-runs the handler when Android
+reports the network unvalidated. The manual `shguest_probe` capture
+wrapper remains for recon (`~/storage/shared/shguestnet_capture/`).
 
 Every task's history marker carries a generation stamp
 (`[gen xxxxxx]` — a content hash of the XML) so `tail`ing the
@@ -475,7 +477,7 @@ notification when nothing has written the history log for >24h.
 >    *fails* with "the name MVW_PortalOnConnect already exists". In the
 >    TASKS and PROFILES tabs, delete: `MVW_PortalOnConnect`,
 >    `MVW_RunPortalScript`, `MVW_CostcoConnect`, `MVW_NudgeWifi`,
->    `MVW_NudgeXfinity`, `MVW_ShowVersion`, `MVW_SHGuestCapture`,
+>    `MVW_NudgeXfinity`, `MVW_ShowVersion`, `MVW_SHGuestAccept`,
 >    `MVW_UnlockNudge` and any leftover `*wifi*`/
 >    `cmvwifi`/`Costco`/`Nudge` profiles.
 > 3. **Import**, then **exit Tasker gracefully** (Back button or
@@ -983,7 +985,8 @@ Repo:
 - `android/mvwifi_portal` - wrapper script (single source of truth)
 - `android/costco_portal` - Costco Mist TOS-accept wrapper
 - `android/costco_probe` - manual Costco portal capture wrapper
-- `android/shguest_probe` - SHGuestNet portal capture wrapper
+- `android/shguest_portal` - SHGuestNet Aruba auto-accept wrapper
+- `android/shguest_probe` - SHGuestNet portal capture wrapper (manual recon)
 - `android/wifi_nudge` - periodic-nudge wrapper executed by Tasker (SSIDs via args)
 - `android/cmvwifi_nudge` - compat shim → `wifi_nudge` (rescues stale task references)
 - `scripts/termux_setup.sh` - on-device setup (runs in Termux)
@@ -996,13 +999,15 @@ On the phone:
 - `~/.termux/tasker/mvwifi_portal` - wrapper executed by Tasker
 - `~/.termux/tasker/costco_portal` - Costco portal handler wrapper
 - `~/.termux/tasker/costco_probe` - manual Costco capture wrapper
-- `~/.termux/tasker/shguest_probe` - SHGuestNet capture wrapper
+- `~/.termux/tasker/shguest_portal` - SHGuestNet accept wrapper (fired by WiFi Connected profile)
+- `~/.termux/tasker/shguest_probe` - SHGuestNet capture wrapper (manual)
 - `~/.termux/tasker/wifi_nudge` - nudge wrapper (Periodic Nudge profiles)
 - `~/.termux/tasker/cmvwifi_nudge` - compat shim; tags shim invocations in history log
 - `~/.termux/termux.properties` - `allow-external-apps = true`
 - `~/storage/shared/mvwifi_tasker.log` - run log (overwritten each run)
 - `~/storage/shared/mvwifi_nudge.log` - nudge detail log
 - `~/storage/shared/costco_portal.log` - Costco handler log
-- `~/storage/shared/shguestnet_capture/` - SHGuestNet portal captures
+- `~/storage/shared/shguest_accept_debug/` - SHGuestNet handler failure artifacts
+- `~/storage/shared/shguestnet_capture/` - SHGuestNet probe captures (manual recon)
 - `~/storage/shared/Tasker/mvwifi_history.log` - trigger/run history (last 200 lines)
 - `/sdcard/Tasker/projects/MVwifiAuto-Termux.prj.xml` - XML import source

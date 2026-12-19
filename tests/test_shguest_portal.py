@@ -223,6 +223,45 @@ class TestHandleShguestConnection:
             assert handle_shguest_connection(max_attempts=2) is False
             assert m.call_count == 2
 
+    def test_wifi_dns_fallback_installed_for_bound_session(self):
+        """A WiFi-bound session wraps attempts in patched_getaddrinfo."""
+        from wifi_portal_automation.wifi_binding import InterfaceBoundAdapter
+
+        session = MagicMock()
+        adapter = MagicMock(spec=InterfaceBoundAdapter)
+        adapter.interface = "wlan1"
+        session.get_adapter.return_value = adapter
+
+        with (
+            patch(
+                "wifi_portal_automation.shguest_portal.accept_shguest_portal",
+                return_value=True,
+            ),
+            patch("wifi_portal_automation.shguest_portal.time.sleep"),
+            patch(
+                "wifi_portal_automation.shguest_portal.patched_getaddrinfo"
+            ) as pgi,
+        ):
+            assert handle_shguest_connection(session=session) is True
+            pgi.assert_called_once_with("wlan1")
+
+    def test_unbound_session_gets_no_dns_patch(self):
+        """session=None -> interface None -> resolver untouched."""
+        session = None
+
+        with (
+            patch(
+                "wifi_portal_automation.shguest_portal.accept_shguest_portal",
+                return_value=True,
+            ),
+            patch("wifi_portal_automation.shguest_portal.time.sleep"),
+            patch(
+                "wifi_portal_automation.shguest_portal.patched_getaddrinfo"
+            ) as pgi,
+        ):
+            assert handle_shguest_connection(session=session) is True
+            pgi.assert_called_once_with(None)
+
 
 class TestMain:
     def test_bind_failure_returns_1(self):
