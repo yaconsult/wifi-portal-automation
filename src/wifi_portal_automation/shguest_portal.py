@@ -60,6 +60,12 @@ CANARY_URL = "http://detectportal.firefox.com/canonical.html"
 # the Aruba flow can chain refreshes.
 MAX_REFRESH_HOPS = 3
 
+# Post-accept verify polling — the garden releases a few seconds
+# after the accept POST (12-16 PAL103: verify failed 1s after
+# POST=200, user browser was fine moments later).
+VERIFY_RETRIES = 4
+VERIFY_DELAY = 4.0
+
 
 class ShguestPortalError(Exception):
     """SHGuestNet portal operation error."""
@@ -255,8 +261,16 @@ def accept_shguest_portal(
         logger.warning("Portal POST returned %d", response.status_code)
         return False
 
-    time.sleep(1)
-    ok = verify_internet_connectivity(session=session)
+    # The garden's release can lag the 200 by several seconds — the
+    # 2026-12-16 PAL103 run got POST=200 + landed on the AUP form and
+    # still read captive on the first probe.  Poll briefly before
+    # declaring failure.
+    ok = False
+    for _ in range(VERIFY_RETRIES):
+        time.sleep(VERIFY_DELAY)
+        ok = verify_internet_connectivity(session=session)
+        if ok:
+            break
     logger.info("Internet verification after POST: %s", "OK" if ok else "FAILED")
     if not ok:
         _save_debug_page(

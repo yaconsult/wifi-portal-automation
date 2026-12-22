@@ -173,15 +173,37 @@ class TestAcceptShguestPortal:
                 _resp(200, LOGIN_HTML, "https://p.example/login"),
             ]
         )
-        with patch(
-            "wifi_portal_automation.shguest_portal.verify_internet_connectivity",
-            return_value=False,
+        with (
+            patch(
+                "wifi_portal_automation.shguest_portal.verify_internet_connectivity",
+                return_value=False,
+            ),
+            patch("wifi_portal_automation.shguest_portal.time.sleep"),
         ):
             assert (
                 accept_shguest_portal(session=session, debug_dir=tmp_path)
                 is False
             )
         assert (tmp_path / "portal_verify_failed.txt").exists()
+
+    def test_verify_retry_succeeds(self):
+        """A slow garden release is caught by the verify retry —
+        the 12-16 PAL103 run failed the probe 1s after a 200 POST."""
+        session = self._session(
+            [
+                _resp(200, CANARY_HIJACK, CANARY_URL),
+                _resp(200, LOGIN_HTML, "https://p.example/login"),
+            ]
+        )
+        with (
+            patch(
+                "wifi_portal_automation.shguest_portal.verify_internet_connectivity",
+                side_effect=[False, False, True],
+            ) as m_verify,
+            patch("wifi_portal_automation.shguest_portal.time.sleep"),
+        ):
+            assert accept_shguest_portal(session=session) is True
+        assert m_verify.call_count == 3
 
     def test_canary_error_raises(self):
         session = MagicMock()
